@@ -154,9 +154,9 @@
     'use strict';
 
     // ===== ตั้งค่า =====
-    var VIDEO_BITS_PER_SECOND = 14000000;  // ~14 Mbps
+    var VIDEO_BITS_PER_SECOND = 8000000;   // ~8 Mbps (720p คมพออ่านป้ายทะเบียน)
     var MAX_SECONDS = 10;
-    // ตัดไฟล์ที่ 22MB เพื่อให้ส่งผ่าน google.script.run ได้เสมอ (base64 ~29MB < เพดาน 50MB)
+    // กันชน 22MB เผื่อบางเครื่องอัด bitrate สูงกว่าเป้า (base64 ~29MB < เพดานส่ง 50MB)
     var SOFT_LIMIT_BYTES = 22 * 1024 * 1024;
 
     var stream = null;
@@ -208,7 +208,7 @@
     function startStream() {
       stopStream();
       return navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: false
       }).then(function (s) {
         stream = s;
