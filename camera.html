@@ -154,9 +154,10 @@
     'use strict';
 
     // ===== ตั้งค่า =====
-    var VIDEO_BITS_PER_SECOND = 16000000;  // ~16 Mbps -> 10 วิ ราว 20 MB (คมมาก)
+    var VIDEO_BITS_PER_SECOND = 14000000;  // ~14 Mbps
     var MAX_SECONDS = 10;
-    var SOFT_LIMIT_BYTES = 30 * 1024 * 1024; // กันชน 30MB (เผื่อ bitrate พุ่งเกินเป้า)
+    // ตัดไฟล์ที่ 22MB เพื่อให้ส่งผ่าน google.script.run ได้เสมอ (base64 ~29MB < เพดาน 50MB)
+    var SOFT_LIMIT_BYTES = 22 * 1024 * 1024;
 
     var stream = null;
     var recorder = null;
@@ -285,7 +286,7 @@
       };
       recorder.onstop = finalize;
       startMs = Date.now();
-      recorder.start(1000);
+      recorder.start(250); // เช็กขนาดถี่ขึ้น (ทุก 0.25 วิ) ให้ตัดไฟล์ได้แม่น
       showButtons('recording');
 
       var remaining = MAX_SECONDS;
