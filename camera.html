@@ -154,9 +154,9 @@
     'use strict';
 
     // ===== ตั้งค่า =====
-    var VIDEO_BITS_PER_SECOND = 6000000;   // ~6 Mbps -> 10 วิ ราว 7-8 MB (คมพออ่านป้ายทะเบียน)
+    var VIDEO_BITS_PER_SECOND = 16000000;  // ~16 Mbps -> 10 วิ ราว 20 MB (คมมาก)
     var MAX_SECONDS = 10;
-    var SOFT_LIMIT_BYTES = 20 * 1024 * 1024;
+    var SOFT_LIMIT_BYTES = 30 * 1024 * 1024; // กันชน 30MB (เผื่อ bitrate พุ่งเกินเป้า)
 
     var stream = null;
     var recorder = null;
