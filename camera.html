@@ -154,7 +154,7 @@
     'use strict';
 
     // ===== ตั้งค่า =====
-    var VIDEO_BITS_PER_SECOND = 3000000;   // ~3 Mbps -> 10 วิ ราว 3-4 MB
+    var VIDEO_BITS_PER_SECOND = 6000000;   // ~6 Mbps -> 10 วิ ราว 7-8 MB (คมพออ่านป้ายทะเบียน)
     var MAX_SECONDS = 10;
     var SOFT_LIMIT_BYTES = 20 * 1024 * 1024;
 
@@ -207,7 +207,7 @@
     function startStream() {
       stopStream();
       return navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false
       }).then(function (s) {
         stream = s;
