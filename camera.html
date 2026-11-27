@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ถ่ายวิดีโอ</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #000;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .stage {
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      height: 100dvh;
+      background: #000;
+    }
+
+    video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #000;
+    }
+
+    .topbar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 16px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0));
+      color: #fff;
+    }
+
+    .title { font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,0.6); }
+
+    .close-btn {
+      width: 42px; height: 42px;
+      border: 0; border-radius: 50%;
+      background: rgba(0,0,0,0.42);
+      color: #fff; font-size: 19px; cursor: pointer;
+    }
+
+    .timer {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 16px; border-radius: 999px;
+      background: rgba(0,0,0,0.45); color: #fff;
+      font-size: 15px; font-weight: 700;
+    }
+    .timer .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #e74c3c; opacity: 0;
+    }
+    .stage.recording .timer .dot { opacity: 1; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.2; } }
+
+    .caption {
+      position: absolute;
+      left: 0; right: 0;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);
+      z-index: 3;
+      padding: 0 20px;
+      color: #fff; font-size: 14px; line-height: 1.45;
+      text-align: center; text-shadow: 0 1px 4px rgba(0,0,0,0.65);
+    }
+
+    .controls {
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      z-index: 3;
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; flex-wrap: wrap;
+      padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 20px);
+      background: linear-gradient(0deg, rgba(0,0,0,0.6), rgba(0,0,0,0));
+    }
+
+    .btn {
+      min-height: 52px;
+      padding: 10px 24px;
+      border: 0; border-radius: 12px;
+      color: #fff; font-size: 16px; font-weight: 700;
+      cursor: pointer;
+      background: #8d6e63;
+    }
+    .btn.primary { background: linear-gradient(180deg, #f39c5a, #e67e22); }
+
+    .rec-btn {
+      width: 78px; height: 78px; padding: 0;
+      border: 5px solid rgba(255,255,255,0.9);
+      border-radius: 50%;
+      background: #e74c3c;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      cursor: pointer;
+    }
+    .rec-btn:active { transform: scale(0.94); }
+    .stage.recording .rec-btn { background: #fff; }
+    .stage.recording .rec-btn::after {
+      content: ""; display: block;
+      width: 26px; height: 26px; margin: 0 auto;
+      border-radius: 6px; background: #e74c3c;
+    }
+
+    .hidden { display: none !important; }
+
+    .center-msg {
+      position: absolute; inset: 0; z-index: 4;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px; padding: 24px;
+      color: #fff; text-align: center;
+    }
+    .center-msg p { font-size: 16px; line-height: 1.5; max-width: 320px; }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <video id="liveVideo" autoplay playsinline muted></video>
+    <video id="playback" class="hidden" playsinline autoplay loop muted></video>
+
+    <div class="topbar">
+      <button type="button" class="close-btn" id="closeBtn" aria-label="ปิด">✕</button>
+      <div class="title">ถ่ายวิดีโอรถรับส่ง</div>
+      <div class="timer"><span class="dot"></span><span id="timerText">10 วินาที</span></div>
+    </div>
+
+    <div class="caption" id="caption">กำลังเตรียมกล้อง...</div>
+
+    <div class="controls" id="controls">
+      <button type="button" class="rec-btn hidden" id="recBtn" aria-label="เริ่ม/หยุดถ่าย"></button>
+      <button type="button" class="btn hidden" id="retakeBtn">ถ่ายใหม่</button>
+      <button type="button" class="btn primary hidden" id="useBtn">ใช้คลิปนี้</button>
+    </div>
+
+    <!-- แสดงเมื่อเปิดกล้องไม่ได้ / ต้องแตะเพื่อเริ่ม -->
+    <div class="center-msg hidden" id="startOverlay">
+      <p id="startMsg">แตะเพื่อเปิดกล้อง</p>
+      <button type="button" class="btn primary" id="startBtn">เปิดกล้อง</button>
+    </div>
+  </div>
+
+  <script>
+    'use strict';
+
+    // ===== ตั้งค่า =====
+    var VIDEO_BITS_PER_SECOND = 3000000;   // ~3 Mbps -> 10 วิ ราว 3-4 MB
+    var MAX_SECONDS = 10;
+    var SOFT_LIMIT_BYTES = 20 * 1024 * 1024;
+
+    var stream = null;
+    var recorder = null;
+    var chunks = [];
+    var recordedBytes = 0;
+    var recTimer = null;
+    var countdownTimer = null;
+    var startMs = 0;
+    var aborted = false;
+
+    var draftBlob = null;
+    var draftUrl = '';
+    var draftSeconds = 0;
+
+    function $(id) { return document.getElementById(id); }
+
+    function setCaption(t) { $('caption').textContent = t || ''; }
+
+    function supported() {
+      return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    }
+
+    function pickMime() {
+      var list = ['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+      for (var i = 0; i < list.length; i++) {
+        try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {}
+      }
+      return '';
+    }
+
+    function showButtons(state) {
+      // state: ready | recording | review
+      $('recBtn').classList.add('hidden');
+      $('retakeBtn').classList.add('hidden');
+      $('useBtn').classList.add('hidden');
+      $('stage').classList.remove('recording');
+      if (state === 'ready') {
+        $('recBtn').classList.remove('hidden');
+      } else if (state === 'recording') {
+        $('recBtn').classList.remove('hidden');
+        $('stage').classList.add('recording');
+      } else if (state === 'review') {
+        $('retakeBtn').classList.remove('hidden');
+        $('useBtn').classList.remove('hidden');
+      }
+    }
+
+    function startStream() {
+      stopStream();
+      return navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      }).then(function (s) {
+        stream = s;
+        var v = $('liveVideo');
+        v.srcObject = s;
+        v.muted = true;
+        v.playsInline = true;
+        $('playback').classList.add('hidden');
+        v.classList.remove('hidden');
+        return v.play().catch(function () {});
+      });
+    }
+
+    function stopStream() {
+      if (stream) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        stream = null;
+      }
+      var v = $('liveVideo');
+      if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+    }
+
+    function openCamera() {
+      $('startOverlay').classList.add('hidden');
+      setCaption('กำลังเตรียมกล้อง...');
+      if (!window.isSecureContext) { showStart('ต้องเปิดผ่าน HTTPS เท่านั้น'); return; }
+      if (!supported()) { showStart('อุปกรณ์/เบราว์เซอร์นี้ไม่รองรับการอัดวิดีโอ'); return; }
+      resetDraft();
+      startStream().then(function () {
+        showButtons('ready');
+        setCaption('กดปุ่มแดงเพื่อเริ่มอัด (ระบบหยุดเองที่ 10 วินาที)');
+      }).catch(function (err) {
+        var name = err && err.name ? err.name : '';
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          showStart('ไม่ได้รับสิทธิ์ใช้กล้อง กรุณาอนุญาต แล้วแตะ “เปิดกล้อง” อีกครั้ง');
+        } else if (name === 'NotReadableError') {
+          showStart('กล้องถูกใช้งานโดยแอปอื่นอยู่ ปิดแอปนั้นแล้วลองใหม่');
+        } else if (name === 'NotFoundError') {
+          showStart('ไม่พบกล้องบนอุปกรณ์นี้');
+        } else {
+          showStart('เปิดกล้องไม่สำเร็จ แตะเพื่อลองใหม่');
+        }
+      });
+    }
+
+    function showStart(msg) {
+      $('startMsg').textContent = msg || 'แตะเพื่อเปิดกล้อง';
+      $('startOverlay').classList.remove('hidden');
+      showButtons('ready');
+      $('recBtn').classList.add('hidden');
+    }
+
+    function onRec() {
+      if (!stream) return;
+      if (recorder && recorder.state === 'recording') stopRec();
+      else startRec();
+    }
+
+    function startRec() {
+      var mime = pickMime();
+      if (!mime) { setCaption('เบราว์เซอร์นี้อัดวิดีโอไม่ได้'); return; }
+      aborted = false; chunks = []; recordedBytes = 0;
+      try {
+        recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: VIDEO_BITS_PER_SECOND });
+      } catch (e) {
+        try { recorder = new MediaRecorder(stream, { mimeType: mime }); }
+        catch (e2) { try { recorder = new MediaRecorder(stream); } catch (e3) { setCaption('อัดวิดีโอไม่ได้'); return; } }
+      }
+      recorder.ondataavailable = function (ev) {
+        if (ev.data && ev.data.size) {
+          chunks.push(ev.data);
+          recordedBytes += ev.data.size;
+          if (recordedBytes >= SOFT_LIMIT_BYTES && recorder.state === 'recording') stopRec();
+        }
+      };
+      recorder.onstop = finalize;
+      startMs = Date.now();
+      recorder.start(1000);
+      showButtons('recording');
+
+      var remaining = MAX_SECONDS;
+      setCaption('● กำลังอัด… เหลือ ' + remaining + ' วินาที');
+      countdownTimer = setInterval(function () {
+        remaining -= 1;
+        setCaption('● กำลังอัด… เหลือ ' + Math.max(0, remaining) + ' วินาที');
+        if (remaining <= 0) clearInterval(countdownTimer);
+      }, 1000);
+
+      recTimer = setTimeout(function () {
+        if (recorder && recorder.state === 'recording') stopRec();
+      }, MAX_SECONDS * 1000);
+    }
+
+    function stopRec() {
+      clearTimeout(recTimer);
+      clearInterval(countdownTimer);
+      if (recorder && recorder.state !== 'inactive') {
+        try { recorder.stop(); } catch (e) {}
+      }
+    }
+
+    function finalize() {
+      clearTimeout(recTimer);
+      clearInterval(countdownTimer);
+      var captured = chunks.slice();
+      var type = (recorder && recorder.mimeType ? recorder.mimeType : 'video/webm').split(';')[0];
+      var seconds = Math.min(MAX_SECONDS, (Date.now() - startMs) / 1000);
+      chunks = [];
+      var wasAborted = aborted;
+      recorder = null;
+      if (wasAborted) return;
+
+      var blob = new Blob(captured, { type: type });
+      stopStream();
+
+      if (!blob.size) {
+        setCaption('อัดไม่สำเร็จ ลองใหม่');
+        openCamera();
+        return;
+      }
+
+      draftBlob = blob;
+      draftSeconds = seconds;
+      if (draftUrl) URL.revokeObjectURL(draftUrl);
+      draftUrl = URL.createObjectURL(blob);
+
+      $('liveVideo').classList.add('hidden');
+      var p = $('playback');
+      p.src = draftUrl;
+      p.classList.remove('hidden');
+      try { p.play(); } catch (e) {}
+
+      showButtons('review');
+      setCaption('อัดได้ ' + seconds.toFixed(1) + ' วิ · ' + (blob.size / 1000000).toFixed(2) + ' MB — กด “ใช้คลิปนี้” หรือ “ถ่ายใหม่”');
+    }
+
+    function resetDraft() {
+      if (draftUrl) { URL.revokeObjectURL(draftUrl); draftUrl = ''; }
+      draftBlob = null; draftSeconds = 0;
+      var p = $('playback');
+      if (p) { try { p.pause(); } catch (e) {} p.removeAttribute('src'); try { p.load(); } catch (e) {} p.classList.add('hidden'); }
+    }
+
+    function retake() { resetDraft(); openCamera(); }
+
+    function useClip() {
+      if (!draftBlob) { setCaption('ยังไม่มีคลิป'); return; }
+      setCaption('กำลังส่งคลิปกลับไปที่ฟอร์ม…');
+      var blob = draftBlob, seconds = draftSeconds;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var payload = {
+          type: 'TRANSPORT_VIDEO',
+          dataUrl: reader.result,
+          durationSec: seconds,
+          sizeBytes: blob.size
+        };
+        if (window.opener && !window.opener.closed) {
+          // ฟอร์มจะตรวจ event.origin เองเพื่อความปลอดภัย จึงส่ง '*' ได้
+          window.opener.postMessage(payload, '*');
+          setCaption('ส่งคลิปเรียบร้อย กำลังปิดหน้านี้…');
+          cleanup();
+          setTimeout(function () { try { window.close(); } catch (e) {} }, 400);
+        } else {
+          showStart('ไม่พบหน้าฟอร์มต้นทาง กรุณาเปิดหน้ากล้องนี้จากปุ่มในฟอร์มเท่านั้น');
+        }
+      };
+      reader.onerror = function () { setCaption('อ่านคลิปไม่สำเร็จ ลองใหม่'); };
+      reader.readAsDataURL(blob);
+    }
+
+    function cleanup() {
+      stopRec();
+      stopStream();
+    }
+
+    function closePage() {
+      aborted = true;
+      cleanup();
+      try { window.close(); } catch (e) {}
+      // เผื่อ window.close ไม่ทำงาน (บางเบราว์เซอร์)
+      setTimeout(function () { showStart('ปิดหน้านี้ได้เลย หรือกลับไปที่แท็บฟอร์ม'); }, 300);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      $('recBtn').addEventListener('click', onRec);
+      $('retakeBtn').addEventListener('click', retake);
+      $('useBtn').addEventListener('click', useClip);
+      $('closeBtn').addEventListener('click', closePage);
+      $('startBtn').addEventListener('click', openCamera);
+      window.addEventListener('beforeunload', cleanup);
+      // พยายามเปิดกล้องอัตโนมัติ (ถ้าติด user-gesture จะเด้งปุ่ม “เปิดกล้อง” ให้แตะ)
+      openCamera();
+    });
+  </script>
+</body>
+</html>
